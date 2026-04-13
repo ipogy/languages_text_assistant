@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多言語長文読解アプリ（日本語訳機能付き）</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+            color: #333;
+        }
+        h1 { text-align: center; color: #2c3e50; margin-bottom: 10px; }
+        .description {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .controls {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            justify-content: center;
+        }
+        .controls-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            background: #f0f2f5;
+            padding: 5px 12px;
+            border-radius: 30px;
+        }
+        .controls-group label {
+            font-weight: bold;
+        }
+        select, button, input {
+            padding: 8px 12px;
+            font-size: 14px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            cursor: pointer;
+        }
+        input {
+            cursor: text;
+            min-width: 180px;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+        }
+        button:hover { background-color: #2980b9; }
+        button:disabled {
+            background-color: #95a5a6;
+            cursor: not-allowed;
+        }
+        .custom-style-area {
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+        .main-content {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .passage-section {
+            flex: 2;
+            min-width: 300px;
+        }
+        .history-section {
+            flex: 1;
+            min-width: 250px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            padding: 15px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .passage-container {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            padding: 20px;
+        }
+        .tab-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #ddd;
+        }
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 8px 16px;
+            cursor: pointer;
+            color: #7f8c8d;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .tab-btn:hover {
+            color: #3498db;
+        }
+        .tab-btn.active {
+            color: #3498db;
+            border-bottom: 2px solid #3498db;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .title {
+            font-size: 24px;
+            font-weight: bold;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+        }
+        .content {
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+        .loading, .error { text-align: center; margin-top: 20px; }
+        .error { color: #e74c3c; }
+        .action-buttons {
+            margin-top: 15px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        .action-buttons button {
+            background-color: #2ecc71;
+        }
+        .history-item {
+            border-bottom: 1px solid #eee;
+            padding: 10px 0;
+            cursor: pointer;
+        }
+        .history-item:hover { background-color: #f8f9fa; }
+        .history-title {
+            font-weight: bold;
+            word-break: break-word;
+        }
+        .history-meta {
+            font-size: 12px;
+            color: #7f8c8d;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 4px;
+        }
+        .delete-history {
+            color: #e74c3c;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 2px 5px;
+        }
+        .delete-history:hover {
+            background-color: #fee;
+            border-radius: 3px;
+        }
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+        .note {
+            background-color: #e8f4fd;
+            border-left: 4px solid #3498db;
+            border-radius: 4px;
+            padding: 10px 15px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            color: #2c3e50;
+        }
+    </style>
+</head>
+<body>
+    <h1>📖 多言語長文読解アプリ</h1>
+    <div class="description">原文生成 + 高品質な日本語訳（別APIコール）</div>
+
+    <div class="controls">
+        <div class="controls-group">
+            <label>🌐 言語:</label>
+            <select id="languageSelect">
+                <option value="en">English</option>
+                <option value="zh">中文 (Chinese)</option>
+                <option value="ko">한국어 (Korean)</option>
+            </select>
+        </div>
+        <div class="controls-group">
+            <label>🤖 モデル:</label>
+            <select id="modelSelect">
+                <option value="gemini-3.1-flash-lite-preview" selected>gemini-3.1-flash-lite-preview</option>
+                <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+                <option value="gemini-2.0-flash-exp">Gemini 2.0 Flash (Exp)</option>
+            </select>
+        </div>
+        <div class="controls-group">
+            <label>🎨 スタイル:</label>
+            <select id="styleSelect">
+                <option value="essay">📝 論説文 (Essay)</option>
+                <option value="novel">📖 小説 (Novel)</option>
+                <option value="technical">🔧 技術文書 (Technical)</option>
+                <option value="diary">📔 日記 (Diary)</option>
+                <option value="letter">✉️ 手紙 (Letter)</option>
+                <option value="news">📰 ニュース (News)</option>
+                <option value="poem">🎭 詩 (Poem)</option>
+                <option value="conversation">💬 会話 (Conversation)</option>
+                <option value="custom">✨ カスタム (Custom)</option>
+            </select>
+        </div>
+        <div id="customStyleArea" class="custom-style-area">
+            <input type="text" id="customStyleInput" placeholder="例: ファンタジー小説、ビジネスメール...">
+        </div>
+        <button id="generateBtn">✨ 文章を生成する</button>
+    </div>
+
+    <div class="main-content">
+        <div class="passage-section">
+            <div id="passageContainer" class="passage-container" style="display: none;">
+                <div class="tab-buttons">
+                    <button class="tab-btn active" data-tab="original">📖 原文</button>
+                    <button class="tab-btn" data-tab="japanese">🇯🇵 日本語訳</button>
+                </div>
+                <div id="originalTab" class="tab-content active">
+                    <div id="passageTitle" class="title"></div>
+                    <div id="passageContent" class="content"></div>
+                </div>
+                <div id="japaneseTab" class="tab-content">
+                    <div id="jpTitle" class="title"></div>
+                    <div id="jpContent" class="content"></div>
+                </div>
+                <div class="action-buttons">
+                    <button id="saveBtn">💾 保存</button>
+                </div>
+            </div>
+            <div id="loading" class="loading" style="display: none;">⏳ 文章を生成中...（原文生成 → 翻訳中）</div>
+            <div id="error" class="error" style="display: none;"></div>
+        </div>
+
+        <div class="history-section">
+            <h3>📚 保存済みの文章</h3>
+            <div id="historyList">
+                <p style="color: #7f8c8d; text-align: center;">履歴はここに表示されます</p>
+            </div>
+            <button id="clearAllHistory" style="margin-top: 10px; width: 100%; background-color: #e74c3c;">全て削除</button>
+        </div>
+    </div>
+
+    <footer>
+        Powered by Google Gemini API | 原文生成と日本語訳を別々に実行 | 履歴はCSVに保存
+    </footer>
+
+    <script>
+        // DOM 要素
+        const languageSelect = document.getElementById('languageSelect');
+        const modelSelect = document.getElementById('modelSelect');
+        const styleSelect = document.getElementById('styleSelect');
+        const customStyleArea = document.getElementById('customStyleArea');
+        const customStyleInput = document.getElementById('customStyleInput');
+        const generateBtn = document.getElementById('generateBtn');
+        const passageContainer = document.getElementById('passageContainer');
+        const passageTitle = document.getElementById('passageTitle');
+        const passageContent = document.getElementById('passageContent');
+        const jpTitle = document.getElementById('jpTitle');
+        const jpContent = document.getElementById('jpContent');
+        const loadingDiv = document.getElementById('loading');
+        const errorDiv = document.getElementById('error');
+        const saveBtn = document.getElementById('saveBtn');
+        const historyListDiv = document.getElementById('historyList');
+        const clearAllBtn = document.getElementById('clearAllHistory');
+
+        let currentGeneratedData = null;
+
+        // カスタムスタイル入力欄の表示切り替え
+        styleSelect.addEventListener('change', () => {
+            if (styleSelect.value === 'custom') {
+                customStyleArea.style.display = 'flex';
+            } else {
+                customStyleArea.style.display = 'none';
+            }
+        });
+
+        // タブ切り替え処理
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const tabId = btn.getAttribute('data-tab');
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById(`${tabId}Tab`).classList.add('active');
+            });
+        });
+
+        // ========== 履歴操作 ==========
+        async function loadHistory() {
+            try {
+                const res = await fetch('/api/history');
+                if (!res.ok) throw new Error('履歴取得失敗');
+                const history = await res.json();
+                renderHistory(history);
+            } catch (err) {
+                console.error(err);
+                historyListDiv.innerHTML = '<p style="color: #e74c3c;">履歴の読み込みに失敗しました</p>';
+            }
+        }
+
+        function getStyleLabel(mode, style) {
+            const styleMap = {
+                essay: '論説文',
+                novel: '小説',
+                technical: '技術文書',
+                diary: '日記',
+                letter: '手紙',
+                news: 'ニュース',
+                poem: '詩',
+                conversation: '会話'
+            };
+            if (mode === 'custom') {
+                return `カスタム: ${style || ''}`;
+            }
+            return styleMap[mode] || mode;
+        }
+
+        function renderHistory(history) {
+            if (!history || history.length === 0) {
+                historyListDiv.innerHTML = '<p style="color: #7f8c8d; text-align: center;">履歴はありません</p>';
+                return;
+            }
+            historyListDiv.innerHTML = '';
+            history.forEach((item) => {
+                const div = document.createElement('div');
+                div.className = 'history-item';
+                const styleLabel = getStyleLabel(item.mode, item.style);
+                div.innerHTML = `
+                    <div class="history-title">${escapeHtml(item.title || 'タイトルなし')}</div>
+                    <div class="history-meta">
+                        <span>${item.language === 'en' ? 'English' : item.language === 'zh' ? '中文' : '한국어'} | ${styleLabel}</span>
+                        <button class="delete-history" data-id="${item.id}">🗑️</button>
+                    </div>
+                `;
+                div.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('delete-history')) return;
+                    displayPassage(item.title, item.content, item.jpTitle, item.jpContent);
+                });
+                historyListDiv.appendChild(div);
+            });
+
+            document.querySelectorAll('.delete-history').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    const id = btn.getAttribute('data-id');
+                    if (confirm('この履歴を削除しますか？')) {
+                        try {
+                            const res = await fetch(`/api/history/${id}`, { method: 'DELETE' });
+                            if (!res.ok) throw new Error('削除失敗');
+                            loadHistory();
+                        } catch (err) {
+                            alert('削除に失敗しました');
+                        }
+                    }
+                });
+            });
+        }
+
+        clearAllBtn.addEventListener('click', async () => {
+            if (!confirm('全ての保存済み文章を削除します。よろしいですか？')) return;
+            try {
+                const history = await fetch('/api/history').then(r => r.json());
+                for (const item of history) {
+                    await fetch(`/api/history/${item.id}`, { method: 'DELETE' });
+                }
+                loadHistory();
+            } catch (err) {
+                alert('削除に失敗しました');
+            }
+        });
+
+        // ========== 文章表示 ==========
+        function displayPassage(title, content, jpTitleText, jpContentText) {
+            // 原文表示
+            passageTitle.textContent = title || 'タイトルなし';
+            passageContent.textContent = content || '本文がありません';
+            
+            // 日本語訳表示
+            if (jpTitleText || jpContentText) {
+                jpTitle.textContent = jpTitleText || 'タイトルなし';
+                jpContent.textContent = jpContentText || '翻訳がありません';
+                document.querySelector('[data-tab="japanese"]').style.display = 'block';
+            } else {
+                document.querySelector('[data-tab="japanese"]').style.display = 'none';
+                // 日本語訳がない場合は原文タブを表示
+                document.querySelector('[data-tab="original"]').click();
+            }
+            
+            passageContainer.style.display = 'block';
+        }
+
+        // ========== 文章生成 ==========
+        generateBtn.addEventListener('click', async () => {
+            const language = languageSelect.value;
+            const model = modelSelect.value;
+            let mode = styleSelect.value;
+            let customStyle = '';
+
+            if (mode === 'custom') {
+                customStyle = customStyleInput.value.trim();
+                if (!customStyle) {
+                    errorDiv.textContent = 'カスタムスタイルを入力してください';
+                    errorDiv.style.display = 'block';
+                    return;
+                }
+            }
+
+            generateBtn.disabled = true;
+            passageContainer.style.display = 'none';
+            errorDiv.style.display = 'none';
+            loadingDiv.style.display = 'block';
+
+            try {
+                const res = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ language, mode, model, customStyle, needTranslation: true })
+                });
+                
+                if (!res.ok) {
+                    const errData = await res.json();
+                    throw new Error(errData.error || '生成失敗');
+                }
+                
+                const { title, content, jpTitle, jpContent } = await res.json();
+                displayPassage(title, content, jpTitle, jpContent);
+                
+                currentGeneratedData = { 
+                    title, 
+                    content, 
+                    jpTitle, 
+                    jpContent,
+                    language, 
+                    mode, 
+                    style: customStyle 
+                };
+            } catch (err) {
+                errorDiv.textContent = `エラー: ${err.message}`;
+                errorDiv.style.display = 'block';
+            } finally {
+                loadingDiv.style.display = 'none';
+                generateBtn.disabled = false;
+            }
+        });
+
+        // ========== 保存 ==========
+        saveBtn.addEventListener('click', async () => {
+            if (!currentGeneratedData) {
+                alert('保存する文章がありません。まず文章を生成してください。');
+                return;
+            }
+            try {
+                const res = await fetch('/api/history', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(currentGeneratedData)
+                });
+                if (!res.ok) throw new Error('保存失敗');
+                alert('保存しました！');
+                loadHistory();
+            } catch (err) {
+                alert('保存に失敗しました');
+            }
+        });
+
+        // XSS対策
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>]/g, function(m) {
+                if (m === '&') return '&amp;';
+                if (m === '<') return '&lt;';
+                if (m === '>') return '&gt;';
+                return m;
+            });
+        }
+
+        // 初期化
+        loadHistory();
+    </script>
+</body>
+</html>
